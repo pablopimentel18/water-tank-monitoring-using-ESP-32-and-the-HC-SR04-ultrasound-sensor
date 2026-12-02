@@ -21,6 +21,7 @@ WIFI::WIFI(const char* ssid, const char* password){
 
     this->wifiEventGroup = xEventGroupCreate();
     
+
     esp_netif_init();
     esp_event_loop_create_default();
     esp_netif_create_default_wifi_sta();
@@ -29,13 +30,38 @@ WIFI::WIFI(const char* ssid, const char* password){
     wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&cfg));
 
-    esp_event_handler_instance_t instance_any_id;
-    esp_event_handler_instance_t instance_got_ip;
+    esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &WIFI::eventHandler, this, nullptr);
+
+    esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &WIFI::eventHandler, this, nullptr);
 
 
-    esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &WIFI::eventHandler, this, &instance_any_id);
+    wifi_config_t wifi_config = {};
+    strncpy((char*)wifi_config.sta.ssid, ssid, sizeof(wifi_config.sta.ssid)-1);
+    strncpy((char*)wifi_config.sta.password, password, sizeof(wifi_config.sta.password)-1);
 
+    ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
+    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &wifi_config));
+    ESP_ERROR_CHECK(esp_wifi_start());
+    
+    xEventGroupWaitBits(this->wifiEventGroup, WIFI_CONNECTED_BIT, pdFALSE, pdTRUE, portMAX_DELAY);
 
+}
 
+void WIFI::eventHandler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data) {
+    WIFI* wifiInstance = static_cast<WIFI*>(arg);
 
+    if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_START) {
+        esp_wifi_connect();
+        ESP_LOGI("WIFI", "Conectando ao Wi-Fi...");
+    } else if (event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
+        esp_wifi_connect();
+        ESP_LOGI("WIFI", "Desconectado do Wi-Fi...");
+    } else if (event_base == IP_EVENT && event_id == IP_EVENT_STA_GOT_IP) {
+        ESP_LOGI("WIFI", "Conectado ao Wi-Fi!");
+
+        ip_event_got_ip_t* event = (ip_event_got_ip_t*) event_data;
+        ESP_LOGI("WIFI", "Endereço IP: " IPSTR, IP2STR(&event->ip_info.ip));
+        xEventGroupSetBits(wifiInstance->wifiEventGroup, WIFI_CONNECTED_BIT);
+
+    }
 }

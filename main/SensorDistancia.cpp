@@ -50,7 +50,7 @@ float SensorDistancia::medirDistancia() {
     std::vector<float> leituras;
     int leiturasValidas = 0;
     int tentativas = 0;
-    while (leiturasValidas < 5 && tentativas < 10) {
+    while (leiturasValidas < 3 && tentativas < 5) {
         float distancia = medirUmaVez();
         if (distancia >= 0) {
             leituras.push_back(distancia);
