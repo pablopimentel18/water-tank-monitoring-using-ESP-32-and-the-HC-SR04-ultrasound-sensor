@@ -50,17 +50,21 @@ float SensorDistancia::medirDistancia() {
     std::vector<float> leituras;
     int leiturasValidas = 0;
     int tentativas = 0;
-    while (leiturasValidas < 3 && tentativas < 5) {
+
+    while (leiturasValidas < 7 && tentativas < 10) {
         float distancia = medirUmaVez();
         if (distancia >= 0) {
             leituras.push_back(distancia);
             leiturasValidas++;
         }
         tentativas++;
-        vTaskDelay(pdMS_TO_TICKS(60));
+        vTaskDelay(pdMS_TO_TICKS(50));
+    }
+
+    if (leituras.empty()) {
+        return -1.0f;
     }
 
     std::sort(leituras.begin(), leituras.end());
-    return leituras.at(2);
+    return leituras[leituras.size() / 2];
 }
-
